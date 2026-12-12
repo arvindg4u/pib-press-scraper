@@ -1,0 +1,26 @@
+{
+  "name": "pib-press-scraper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scrape PIB (Press Information Bureau) press releases by region, language and date. Next.js app, deployable on Vercel.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "generate:regions": "node scripts/generate-regions.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=20" }
+}
