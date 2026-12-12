@@ -157,8 +157,12 @@ function parseReleases($: cheerio.CheerioAPI): PibRelease[] {
   return out.filter((r) => (seen.has(r.prid) ? false : (seen.add(r.prid), true)));
 }
 
+// PIB renders the count locally: English "Displaying 492 Press Releases",
+// Hindi "प्रदर्शित 493 प्रेस विज्ञप्ति". Match either before the number.
+const COUNT_RE = /(?:Displaying|प्रदर्शित)\s+(\d+)/i;
+
 function parseMonthTotal($: cheerio.CheerioAPI): number {
-  const m = $("body").text().match(/Displaying\s+(\d+)\s+Press Releases/i);
+  const m = $("body").text().match(COUNT_RE);
   return m ? Number(m[1]) : 0;
 }
 
@@ -202,7 +206,9 @@ export async function scrapePibDate(opts: ScrapeOptions): Promise<ScrapeResult> 
 
   const $result = cheerio.load(posted.body);
   const releases = parseReleases($result);
-  const monthTotal = parseMonthTotal($result);
+  // The postback page reports only the selected day's count, so take the month
+  // total from the unfiltered base page ("Displaying N ... for ALL dates").
+  const monthTotal = parseMonthTotal($base);
 
   return {
     region: opts.region,
