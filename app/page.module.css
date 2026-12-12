@@ -32,3 +32,8 @@
 :global([data-theme="dark"]) .error{background:#3a1515;border-color:#824040;color:#ffc2ba}
 :global([data-theme="dark"]) button:focus-visible,:global([data-theme="dark"]) a:focus-visible,:global([data-theme="dark"]) .tableWrap:focus-visible{outline-color:#ffc16d}
 @media(max-width:500px){.themeButton{padding:9px}.themeLabel{display:none}}
+
+/* One consistent icon set, with soft badges that follow the paper palette. */
+.kpi{position:relative}.metricIcon{position:absolute;right:17px;top:16px;display:grid!important;place-items:center;width:34px;height:34px;border-radius:10px;background:#f4e9d8;color:#a4512e}.kpi .eyebrow{padding-right:38px}.primary,.ghost,.viewButton,.reader a{display:inline-flex;align-items:center;justify-content:center;gap:7px}.primary svg,.ghost svg,.viewButton svg,.reader a svg,.searchWrap svg,.metricIcon svg,.emptyIcon svg,.scope svg{flex:none}.scope>span{display:flex}.searchWrap svg{color:#8d765a}.scrollHint svg{vertical-align:middle}.spinner{animation:iconSpin 1s linear infinite}@keyframes iconSpin{to{transform:rotate(360deg)}}
+:global([data-theme="dark"]) .metricIcon{background:#3d2c12;color:#f0a13c}:global([data-theme="dark"]) .searchWrap svg{color:#c5b9a5}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
