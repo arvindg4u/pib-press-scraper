@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { featuredRegions } from "@/src/regions";
 import styles from "./page.module.css";
 
@@ -8,6 +8,25 @@ interface Release { prid: string; title: string; ministry: string; url: string; 
 interface ScrapeData { region: string; regionName: string; lang: string; date: string; monthTotal: number; count: number; releases: Release[]; fetchedAt: string }
 
 export default function Home() {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    const onSystemChange = (event: MediaQueryListEvent) => {
+      try { if (localStorage.getItem("pib-desk-theme")) return; } catch { /* Use the system preference. */ }
+      const next = event.matches ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    };
+    media.addEventListener("change", onSystemChange);
+    return () => media.removeEventListener("change", onSystemChange);
+  }, []);
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
+    try { localStorage.setItem("pib-desk-theme", next); } catch { /* Theme still applies for this session. */ }
+  }
   const [regionCode, setRegionCode] = useState("48");
   const [langCode, setLangCode] = useState("1");
   const [date, setDate] = useState("");
@@ -49,7 +68,7 @@ export default function Home() {
   return <div className={styles.page}>
     <header className={styles.topbar}>
       <div className={styles.brand}><div className={styles.mark}>P</div><div><div className={styles.brandName}>SCRAPER DESK</div><div className={styles.brandSub}>PIB press releases · control panel & library</div></div></div>
-      <div className={styles.headerActions}><span className={styles.status}><i className={loading ? styles.busy : ""} />{loading ? "Fetching" : "Ready"}</span><button className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}>Export CSV ↗</button></div>
+      <div className={styles.headerActions}><button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label="Dark mode" aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span className={styles.themeLabel}>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button><span className={styles.status}><i className={loading ? styles.busy : ""} />{loading ? "Fetching" : "Ready"}</span><button className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}>Export CSV ↗</button></div>
     </header>
     <main className={styles.desk}>
       <section className={styles.kpiRow} aria-label="Library overview">
