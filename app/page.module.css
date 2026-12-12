@@ -1,0 +1,283 @@
+/* iOS-style grouped-list design, ported from the Alias Login Service look. */
+
+.page {
+  --grouped-bg: #f2f2f7;
+  --group-bg: #ffffff;
+  --hairline: #c6c6c8;
+  --text: #000000;
+  --secondary: #6b6b70;
+  --accent: #007aff;
+  --accent-ink: #ffffff;
+  --destructive: #ff3b30;
+  --success: #34c759;
+  --bar-bg: rgba(242, 242, 247, 0.9);
+  --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light dark;
+  min-height: 100svh;
+  background: var(--grouped-bg);
+  color: var(--text);
+  font-family: var(--sans);
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+@media (prefers-color-scheme: dark) {
+  .page {
+    --grouped-bg: #000000;
+    --group-bg: #1c1c1e;
+    --hairline: #38383a;
+    --text: #ffffff;
+    --secondary: #98989f;
+    --accent: #0a84ff;
+    --destructive: #ff453a;
+    --success: #30d158;
+    --bar-bg: rgba(0, 0, 0, 0.82);
+  }
+}
+
+/* ---------- Top app bar ---------- */
+
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bar-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline);
+  padding: 0.7rem 1rem;
+}
+
+.appbarTop {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.appbarTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.appbarSub {
+  margin: 0;
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--secondary);
+}
+
+/* ---------- Content + grouped sections ---------- */
+
+.content {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0.5rem 0 2rem;
+  display: grid;
+  gap: 1.4rem;
+  align-content: start;
+}
+
+.section {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+
+.sectionHeadRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0 1rem;
+}
+
+.sectionHead {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--secondary);
+  flex: 1;
+}
+
+.stats {
+  font-size: 0.82rem;
+  color: var(--secondary);
+}
+
+.group {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  background: var(--group-bg);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* ---------- Field rows ---------- */
+
+.fieldRow {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.9rem;
+}
+
+.fieldRow:last-child {
+  border-bottom: 0;
+}
+
+.fieldRow > span {
+  color: var(--secondary);
+  font-size: 0.85rem;
+}
+
+.fieldRow input,
+.fieldRow select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 0.55rem 0.6rem;
+  min-height: 44px;
+  outline: none;
+}
+
+.btnPrimary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 2rem);
+  margin: 0.35rem 1rem 0;
+  min-height: 52px;
+  padding: 0.8rem 1rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Result rows ---------- */
+
+.row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowIndex {
+  flex: none;
+  width: 1.8rem;
+  font-size: 0.8rem;
+  color: var(--secondary);
+  font-family: var(--mono);
+  padding-top: 0.1rem;
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+}
+
+.rowTitle {
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.rowSub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.rowLink {
+  color: var(--accent);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+
+.linkBlock {
+  display: block;
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 0.55rem 0.6rem;
+  min-height: 160px;
+  resize: vertical;
+  outline: none;
+  margin-top: 0.35rem;
+}
+
+/* ---------- Buttons ---------- */
+
+.textButton {
+  background: none;
+  border: 0;
+  padding: 0.5rem 0;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--accent);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* ---------- Banner ---------- */
+
+.banner {
+  margin: 0 1rem;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  padding: 0.65rem 0;
+  font-size: 0.86rem;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.banner span {
+  color: var(--secondary);
+}
+
+.bannerDanger strong {
+  color: var(--destructive);
+}
+
+.empty {
+  padding: 0.9rem 1rem;
+  color: var(--secondary);
+  font-size: 0.88rem;
+}

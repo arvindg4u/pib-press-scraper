@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import styles from "./page.module.css";
 
 interface Language { code: string; name: string; }
 interface Region { code: string; name: string; languages: Language[]; }
@@ -26,6 +27,7 @@ export default function Home() {
   const [data, setData] = useState<ScrapeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const region = useMemo(
     () => REGIONS.find((r) => r.code === regionCode) ?? REGIONS[0],
@@ -47,10 +49,9 @@ export default function Home() {
     setLoading(true);
     setError(null);
     setData(null);
+    setCopied(false);
     try {
-      const res = await fetch(
-        `/api/releases?reg=${regionCode}&lang=${langCode}&date=${date}`,
-      );
+      const res = await fetch(`/api/releases?reg=${regionCode}&lang=${langCode}&date=${date}`);
       const json = (await res.json()) as
         | { success: true; data: ScrapeData }
         | { success: false; error: string };
@@ -65,76 +66,143 @@ export default function Home() {
 
   async function onCopy(): Promise<void> {
     await navigator.clipboard.writeText(allLinks);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
   }
 
   return (
-    <main className="wrap">
-      <h1>PIB Press Release Scraper</h1>
-      <p className="sub">
-        Every PIB press-release link for a region, language and date — as{" "}
-        <code>PressReleasePage.aspx?PRID=…</code>
-      </p>
-
-      <section className="panel">
-        <div className="grid">
-          <div>
-            <label htmlFor="region">Region</label>
-            <select id="region" value={regionCode}
-              onChange={(e) => onRegionChange(e.target.value)}>
-              {REGIONS.map((r) => (
-                <option key={r.code} value={r.code}>{r.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="lang">Language</label>
-            <select id="lang" value={langCode}
-              onChange={(e) => setLangCode(e.target.value)}>
-              {region.languages.map((l) => (
-                <option key={l.code} value={l.code}>{l.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="date">Date</label>
-            <input id="date" type="date" value={date}
-              onChange={(e) => setDate(e.target.value)} />
-          </div>
+    <div className={styles.page}>
+      <header className={styles.appbar}>
+        <div className={styles.appbarTop}>
+          <h1 className={styles.appbarTitle}>PIB Press Releases</h1>
+          <p className={styles.appbarSub}>region · language · date</p>
         </div>
-        <button onClick={onFetch} disabled={loading}>
-          {loading ? "Fetching…" : "Get links"}
-        </button>
-      </section>
+      </header>
 
-      {error && (
-        <section className="panel"><p className="err">⚠ {error}</p></section>
-      )}
-
-      {data && (
-        <section className="panel">
-          <div className="stat">
-            <div><b>{data.count}</b><div className="meta">releases on {data.date}</div></div>
-            <div><b>{data.monthTotal}</b><div className="meta">in the month (all dates)</div></div>
-            <div><b>{data.regionName}</b><div className="meta">region · lang {data.lang}</div></div>
+      <main className={styles.content}>
+        <section className={styles.section}>
+          <div className={styles.sectionHeadRow}>
+            <h2 className={styles.sectionHead}>Filters</h2>
           </div>
-
-          <div className="toolbar">
-            <button className="secondary" onClick={onCopy}>Copy all links</button>
-            <span className="meta">or select the textarea below</span>
-          </div>
-          <textarea readOnly value={allLinks} />
-
-          <div className="links" style={{ marginTop: 16 }}>
-            {data.releases.map((r) => (
-              <div className="link" key={r.prid}>
-                <div className="meta">{r.ministry} · PRID {r.prid}</div>
-                <div className="title">{r.title}</div>
-                <a href={r.url} target="_blank" rel="noreferrer">{r.url}</a>
-              </div>
-            ))}
-          </div>
+          <ul className={styles.group}>
+            <li className={styles.fieldRow}>
+              <span>Region</span>
+              <select
+                value={regionCode}
+                onChange={(e) => onRegionChange(e.target.value)}
+                aria-label="Region"
+              >
+                {REGIONS.map((r) => (
+                  <option key={r.code} value={r.code}>{r.name}</option>
+                ))}
+              </select>
+            </li>
+            <li className={styles.fieldRow}>
+              <span>Language</span>
+              <select
+                value={langCode}
+                onChange={(e) => setLangCode(e.target.value)}
+                aria-label="Language"
+              >
+                {region.languages.map((l) => (
+                  <option key={l.code} value={l.code}>{l.name}</option>
+                ))}
+              </select>
+            </li>
+            <li className={styles.fieldRow}>
+              <span>Date</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                aria-label="Date"
+              />
+            </li>
+          </ul>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            onClick={onFetch}
+            disabled={loading}
+          >
+            {loading ? "Fetching…" : "Get links"}
+          </button>
         </section>
-      )}
-    </main>
+
+        {error && (
+          <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
+            <strong>Could not fetch</strong>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {data && (
+          <>
+            <section className={styles.section}>
+              <div className={styles.sectionHeadRow}>
+                <h2 className={styles.sectionHead}>{data.regionName}</h2>
+                <span className={styles.stats}>
+                  {data.count} on {data.date} · {data.monthTotal} in month
+                </span>
+              </div>
+              <div className={styles.banner}>
+                <strong>{data.count} {data.count === 1 ? "release" : "releases"} on {data.date}</strong>
+                <span>{data.monthTotal} in the month (all dates) · lang {data.lang}</span>
+              </div>
+            </section>
+
+            <section className={styles.section}>
+              <div className={styles.sectionHeadRow}>
+                <h2 className={styles.sectionHead}>Copy all links</h2>
+                <button type="button" className={styles.textButton} onClick={onCopy}>
+                  {copied ? "Copied ✓" : "Copy"}
+                </button>
+              </div>
+              <div style={{ padding: "0 1rem" }}>
+                <textarea
+                  readOnly
+                  className={styles.linkBlock}
+                  value={allLinks}
+                  aria-label="All links"
+                />
+              </div>
+            </section>
+
+            <section className={styles.section}>
+              <div className={styles.sectionHeadRow}>
+                <h2 className={styles.sectionHead}>
+                  {data.releases.length} {data.releases.length === 1 ? "link" : "links"}
+                </h2>
+              </div>
+              {data.releases.length === 0 ? (
+                <p className={styles.empty}>No releases found for this date.</p>
+              ) : (
+                <ul className={styles.group}>
+                  {data.releases.map((r, i) => (
+                    <li className={styles.row} key={r.prid}>
+                      <span className={styles.rowIndex}>{i + 1}</span>
+                      <div className={styles.rowMain}>
+                        <div className={styles.rowTitle}>{r.title}</div>
+                        <p className={styles.rowSub}>
+                          {r.ministry} · <span className={styles.mono}>PRID {r.prid}</span>
+                        </p>
+                        <a
+                          className={styles.rowLink}
+                          href={r.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {r.url}
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+    </div>
   );
 }
