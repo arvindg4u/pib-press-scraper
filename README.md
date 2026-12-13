@@ -98,3 +98,18 @@ Response:
 - The scraper reads public pages only; it is not affiliated with PIB. Please be gentle on their servers
   (the API is uncached by design, `force-dynamic`, and returns one region/language/date per call).
 - Date is interpreted as a calendar day; the postback uses day/month/year parts directly.
+
+## Install as an app
+
+Scraper Desk is installable in supported browsers over HTTPS (or on localhost).
+Use the browser's **Install app** option; on iPhone or iPad, use Safari's Share
+menu and choose **Add to Home Screen**. The service worker is enabled in production
+only. After an online visit, a helpful offline page appears if a later navigation
+cannot reach the network. Fetching PIB releases requires a connection; API
+responses are never cached or represented as fresh while offline. Service worker
+updates take effect when older app tabs are closed.
+
+To test locally, run `npm run build && npm start`, open the app online once,
+then use DevTools to verify the manifest and service worker and simulate offline
+navigation. For installability and iOS behavior, also test on actual devices over
+HTTPS; browser support and install prompts vary.

@@ -68,7 +68,7 @@ export default function Home() {
 
   return <div className={styles.page}>
     <header className={styles.topbar}>
-      <div className={styles.brand}><div className={styles.mark}>P</div><div><div className={styles.brandName}>SCRAPER DESK</div><div className={styles.brandSub}>PIB press releases · control panel & library</div></div></div>
+      <div className={styles.brand}><div className={styles.mark}><img src="/icons/icon-192.png" alt="" width="42" height="42" /></div><div><div className={styles.brandName}>SCRAPER DESK</div><div className={styles.brandSub}>PIB press releases · control panel & library</div></div></div>
       <div className={styles.headerActions}><button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label="Dark mode" aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</span><span className={styles.themeLabel}>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button><span className={styles.status}><i className={loading ? styles.busy : ""} />{loading ? "Fetching" : "Ready"}</span><button className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}><ArrowDownToLine size={15} /> Export CSV</button></div>
     </header>
     <main className={styles.desk}>
