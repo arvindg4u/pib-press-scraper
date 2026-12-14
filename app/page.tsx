@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CirclePlay, Clipboard, Clock3, ExternalLink, FileSearch, Files, Filter, LoaderCircle, Moon, Newspaper, Search, Sun, X } from "lucide-react";
 import { featuredRegions } from "@/src/regions";
 import styles from "./page.module.css";
@@ -8,25 +9,39 @@ import styles from "./page.module.css";
 interface Release { prid: string; title: string; ministry: string; url: string; listUrl: string }
 interface ScrapeData { region: string; regionName: string; lang: string; date: string; monthTotal: number; count: number; releases: Release[]; fetchedAt: string }
 
+type Theme = "light" | "dark";
+const THEME_EVENT = "pib-desk-theme-change";
+
+/** Mirror the DOM theme (set by the layout's inline script) into React state. */
+function subscribeTheme(onStoreChange: () => void): () => void {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const onSystemChange = (event: MediaQueryListEvent) => {
+    try { if (localStorage.getItem("pib-desk-theme")) return; } catch { /* Use the system preference. */ }
+    document.documentElement.dataset.theme = event.matches ? "dark" : "light";
+    onStoreChange();
+  };
+  const onExternalChange = () => onStoreChange();
+  media.addEventListener("change", onSystemChange);
+  window.addEventListener(THEME_EVENT, onExternalChange);
+  window.addEventListener("storage", onExternalChange);
+  return () => {
+    media.removeEventListener("change", onSystemChange);
+    window.removeEventListener(THEME_EVENT, onExternalChange);
+    window.removeEventListener("storage", onExternalChange);
+  };
+}
+
+function readTheme(): Theme {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
 export default function Home() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-    const onSystemChange = (event: MediaQueryListEvent) => {
-      try { if (localStorage.getItem("pib-desk-theme")) return; } catch { /* Use the system preference. */ }
-      const next = event.matches ? "dark" : "light";
-      document.documentElement.dataset.theme = next;
-      setTheme(next);
-    };
-    media.addEventListener("change", onSystemChange);
-    return () => media.removeEventListener("change", onSystemChange);
-  }, []);
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light");
   function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+    const next: Theme = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    setTheme(next);
     try { localStorage.setItem("pib-desk-theme", next); } catch { /* Theme still applies for this session. */ }
+    window.dispatchEvent(new Event(THEME_EVENT));
   }
   const [regionCode, setRegionCode] = useState("48");
   const [langCode, setLangCode] = useState("1");
@@ -61,15 +76,18 @@ export default function Home() {
   }
   function exportCsv() {
     const rows = [["Title", "Ministry", "PRID", "URL"], ...filtered.map((r) => [r.title, r.ministry, r.prid, r.url])];
-    const csv = rows.map((row) => row.map((value) => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    // Prefix leading =, +, -, @ (and whitespace before them) with an apostrophe so
+    // spreadsheet apps treat scraped cell values as text instead of formulas.
+    const safeCell = (value: string) => (/^[\s]*[=+\-@]/.test(value) ? `'${value}` : value);
+    const csv = rows.map((row) => row.map((value) => `"${safeCell(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = `pib-releases-${data?.date ?? "export"}.csv`; link.click(); URL.revokeObjectURL(url);
   }
 
   return <div className={styles.page}>
     <header className={styles.topbar}>
-      <div className={styles.brand}><div className={styles.mark}><img src="/icons/icon-192.png" alt="" width="42" height="42" /></div><div><div className={styles.brandName}>SCRAPER DESK</div><div className={styles.brandSub}>PIB press releases · control panel & library</div></div></div>
-      <div className={styles.headerActions}><button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label="Dark mode" aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</span><span className={styles.themeLabel}>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button><span className={styles.status}><i className={loading ? styles.busy : ""} />{loading ? "Fetching" : "Ready"}</span><button className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}><ArrowDownToLine size={15} /> Export CSV</button></div>
+      <div className={styles.brand}><div className={styles.mark}><Image src="/icons/icon-192.png" alt="" width={42} height={42} /></div><div><div className={styles.brandName}>SCRAPER DESK</div><div className={styles.brandSub}>PIB press releases · control panel & library</div></div></div>
+      <div className={styles.headerActions}><button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</span><span className={styles.themeLabel}>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button><span className={styles.status}><i className={loading ? styles.busy : ""} />{loading ? "Fetching" : "Ready"}</span><button className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}><ArrowDownToLine size={15} /> Export CSV</button></div>
     </header>
     <main className={styles.desk}>
       <section className={styles.kpiRow} aria-label="Library overview">
