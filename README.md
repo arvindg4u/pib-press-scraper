@@ -49,6 +49,13 @@ is checked against private, loopback, link-local and cloud-metadata ranges at
 connect time — including on each redirect — so a pasted link can never reach
 internal infrastructure.
 
+Parsing uses Mozilla Readability over a **jsdom** DOM. `jsdom` is pinned to
+**v26**: v27+ depend on an ESM-only package that Vercel's Node runtime refuses
+to `require()` (it disables `require(esm)`), which crashed the function. v26
+avoids that dependency, and jsdom is loaded lazily so a future load failure
+returns a clean error instead of a blank 500. Re-test against the deployed
+runtime before bumping the jsdom major.
+
 ## Regions included
 
 | Region        | `reg` | Languages            |

@@ -2,7 +2,6 @@ import { Readability } from "@mozilla/readability";
 import http from "node:http";
 import https from "node:https";
 import { gunzipSync, inflateSync, brotliDecompressSync } from "node:zlib";
-import { JSDOM } from "jsdom";
 import { assertSafeUrl, guardedLookup } from "@/src/ssrf";
 
 /**
@@ -52,6 +51,46 @@ export interface Article {
 export interface FetchArticleOptions {
   /** Injectable browser-like User-Agent (tests). */
   userAgent?: string;
+}
+
+/**
+ * jsdom is loaded lazily and through dynamic import. Two reasons:
+ *
+ *  1. Vercel's Node runtime runs with `require(esm)` disabled, and recent jsdom
+ *     releases pull ESM-only transitive deps. A *static* import would fail at
+ *     module-evaluation time and crash the whole route (an empty 500) before any
+ *     try/catch could run. Loading it inside the request lets us turn that into a
+ *     clean error instead. jsdom is also pinned to a CJS-safe major in
+ *     package.json: v27+ pull ESM-only transitive deps that break on Vercel, so
+ *     bumping the jsdom major must be re-tested against the deployed runtime.
+ *  2. The DOM library is heavy and only needed when an article is actually
+ *     fetched, so deferring it keeps the route's cold start light.
+ */
+type DomConstructor = new (html: string, options?: { url?: string }) => { window: { document: Document } };
+let jsdomPromise: Promise<DomConstructor> | undefined;
+
+function loadJsdom(): Promise<DomConstructor> {
+  jsdomPromise ??= import("jsdom").then((mod) => (mod as { JSDOM: DomConstructor }).JSDOM);
+  return jsdomPromise;
+}
+
+/** A lazily-loaded DOM factory, so fragment and page parsing share one jsdom. */
+interface DomKit {
+  create(html: string, url?: string): Document;
+}
+
+async function loadDom(): Promise<DomKit> {
+  let JSDOM: DomConstructor;
+  try {
+    JSDOM = await loadJsdom();
+  } catch {
+    throw new Error("The article reader is unavailable on this deployment (DOM engine failed to load).");
+  }
+  return {
+    create(html: string, url?: string) {
+      return new JSDOM(html, url ? { url } : undefined).window.document;
+    },
+  };
 }
 
 /** Perform one HTTP GET, resolving through the SSRF-guarded lookup. */
@@ -199,15 +238,14 @@ function collapse(text: string): string {
     .trim();
 }
 
-function fragmentToText(html: string): string {
-  const dom = new JSDOM(`<body>${html}</body>`);
-  return collapse(Array.from(dom.window.document.body.childNodes).map(nodeToText).join(""));
+function fragmentToText(dom: DomKit, html: string): string {
+  const document = dom.create(`<body>${html}</body>`);
+  return collapse(Array.from(document.body.childNodes).map(nodeToText).join(""));
 }
 
 /** Fraction of the text that sits inside links — high values mean chrome, not prose. */
-function linkDensity(html: string): number {
-  const dom = new JSDOM(`<body>${html}</body>`);
-  const body = dom.window.document.body;
+function linkDensity(dom: DomKit, html: string): number {
+  const body = dom.create(`<body>${html}</body>`).body;
   const total = body.textContent?.replace(/\s+/g, "").length ?? 0;
   if (!total) return 1;
   let linked = 0;
@@ -255,18 +293,17 @@ function makeCandidate(
 
 // ---- Extractors ------------------------------------------------------------
 
-function fromReadability(html: string, url: string): Candidate | null {
+function fromReadability(dom: DomKit, html: string, url: string): Candidate | null {
   try {
-    const dom = new JSDOM(html, { url });
-    const article = new Readability(dom.window.document, { charThreshold: 100 }).parse();
+    const article = new Readability(dom.create(html, url), { charThreshold: 100 }).parse();
     if (!article) return null;
     const rawHtml = article.content ?? "";
-    const text = rawHtml ? fragmentToText(rawHtml) : collapse(article.textContent ?? "");
+    const text = rawHtml ? fragmentToText(dom, rawHtml) : collapse(article.textContent ?? "");
     return makeCandidate("readability", text, {
       title: article.title ?? undefined,
       byline: article.byline ?? undefined,
       siteName: article.siteName ?? undefined,
-      linkRatio: rawHtml ? linkDensity(rawHtml) : 0,
+      linkRatio: rawHtml ? linkDensity(dom, rawHtml) : 0,
     });
   } catch {
     return null;
@@ -319,14 +356,14 @@ const FULLTEXT_META = ["twitter:description", "og:description", "description"] a
  * them) place the entire article in `twitter:description` while the visible DOM
  * stops at a paywall, so a metadata candidate can legitimately be the full text.
  */
-function fromMeta(document: Document): Candidate | null {
+function fromMeta(dom: DomKit, document: Document): Candidate | null {
   let best: Candidate | null = null;
   for (const key of FULLTEXT_META) {
     const el = document.querySelector(`meta[name="${key}"], meta[property="${key}"]`);
     const content = el?.getAttribute("content")?.trim();
     if (!content) continue;
     // Escaped markup is common; decode it so paragraph breaks survive.
-    const text = /<[a-z!/]/i.test(content) ? fragmentToText(content) : content;
+    const text = /<[a-z!/]/i.test(content) ? fragmentToText(dom, content) : content;
     const candidate = makeCandidate(`meta:${key}`, text);
     if (candidate && (!best || candidate.score > best.score)) best = candidate;
   }
@@ -347,13 +384,13 @@ const CONTAINER_SELECTORS = [
   "[role='main']",
 ];
 
-function fromContainers(document: Document): Candidate | null {
+function fromContainers(dom: DomKit, document: Document): Candidate | null {
   let best: Candidate | null = null;
   for (const selector of CONTAINER_SELECTORS) {
     const el = document.querySelector(selector);
     if (!el) continue;
     const text = collapse(Array.from(el.childNodes).map(nodeToText).join(""));
-    const candidate = makeCandidate(`dom:${selector}`, text, { linkRatio: linkDensity(el.innerHTML) });
+    const candidate = makeCandidate(`dom:${selector}`, text, { linkRatio: linkDensity(dom, el.innerHTML) });
     // Containers are a last resort; keep the longest non-linky one.
     if (candidate && (!best || candidate.score > best.score)) best = candidate;
   }
@@ -392,17 +429,18 @@ function pageTitle(document: Document, fallbackUrl: string): string {
 }
 
 /** Run every extractor and return the highest-scoring result. */
-export function extractArticle(
+export async function extractArticle(
   html: string,
   url: string,
-): { text: string; title: string; byline: string; siteName: string; source: string } | null {
-  const document = new JSDOM(html, { url }).window.document;
+): Promise<{ text: string; title: string; byline: string; siteName: string; source: string } | null> {
+  const dom = await loadDom();
+  const document = dom.create(html, url);
 
   const candidates = [
-    fromReadability(html, url),
+    fromReadability(dom, html, url),
     fromJsonLd(document),
-    fromMeta(document),
-    fromContainers(document),
+    fromMeta(dom, document),
+    fromContainers(dom, document),
   ].filter((candidate): candidate is Candidate => candidate !== null);
 
   if (!candidates.length) return null;
@@ -452,7 +490,7 @@ export async function fetchArticle(
     throw new Error("That link is not an HTML article page.");
   }
 
-  const extracted = extractArticle(fetched.html, fetched.finalUrl);
+  const extracted = await extractArticle(fetched.html, fetched.finalUrl);
   if (!extracted || countWords(extracted.text) < 30) {
     throw new Error("Could not find readable article text on that page.");
   }
