@@ -25,6 +25,30 @@ A Next.js app that ships an API **and** a web UI, and deploys to Vercel with zer
    Jaipur offers English/`Hindi_RJ`; National offers English/हिन्दी. The map lives in
    [`data/pib-regions.json`](data/pib-regions.json) and is regenerated from PIB's own dropdowns.
 
+## Read any article (paste a link → copy or download)
+
+Paste any public article URL and the app pulls out just the article text — no
+navigation, ads, or markup — then lets you **copy it in one tap** or **download
+it as a `.txt` or `.srt` file** (each file leads with the article title, byline
+and source). It is built for links where the full text is awkward to grab,
+including pages whose on-screen body is trimmed by a soft paywall while the
+complete article still ships in a metadata tag.
+
+How the extraction works, in order, and the richest plausible result wins:
+
+1. **Mozilla Readability** — the engine behind Firefox Reader View, the best
+   general extractor for ordinary news and blog pages.
+2. **JSON-LD `articleBody`** — the schema.org field publishers use for full text.
+3. **Full-text meta tags** (`twitter:description`, `og:description`, `description`)
+   — some publishers (IAI TV among them) place the whole article here.
+4. **Known containers** (`[itemprop=articleBody]`, `#pibReleaseBody`, `article`,
+   `main`, …) — a last resort, with link-dense fragments filtered out.
+
+The fetch is SSRF-hardened: only `http(s)`, no credentials, and every hostname
+is checked against private, loopback, link-local and cloud-metadata ranges at
+connect time — including on each redirect — so a pasted link can never reach
+internal infrastructure.
+
 ## Regions included
 
 | Region        | `reg` | Languages            |
@@ -49,18 +73,17 @@ npm run dev          # http://localhost:3000
 
 ## API
 
-```
-GET /api/releases?reg=<region>&lang=<language>&date=YYYY-MM-DD
-GET /api/regions
+```text
+GET  /api/releases?reg=<region>&lang=<language>&date=YYYY-MM-DD
+GET  /api/regions
+POST /api/article          body: { "url": "https://example.com/article" }
 ```
 
-Example:
+### Releases
 
 ```bash
 curl "http://localhost:3000/api/releases?reg=3&lang=1&date=2026-12-11"
 ```
-
-Response:
 
 ```json
 {
@@ -83,6 +106,32 @@ Response:
     ],
     "fetchedAt": "2026-12-12T00:00:00.000Z",
     "sourceUrl": "https://www.pib.gov.in/AllRelease.aspx?reg=3&lang=1"
+  }
+}
+```
+
+### Article
+
+```bash
+curl -X POST http://localhost:3000/api/article \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://iai.tv/articles/mental-health-turns-problems-of-life-into-diseases-auid-3752"}'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "url": "https://iai.tv/articles/…",
+    "finalUrl": "https://iai.tv/articles/…",
+    "title": "\"Mental health\" turns problems of life into diseases",
+    "byline": "Justin Garson",
+    "siteName": "",
+    "text": "Psychiatry is built on the assumption that …",
+    "wordCount": 2668,
+    "charCount": 16082,
+    "source": "meta:twitter:description",
+    "fetchedAt": "2026-12-15T00:00:00.000Z"
   }
 }
 ```

@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CirclePlay, Clipboard, Clock3, ExternalLink, FileSearch, Files, Filter, LoaderCircle, Moon, Newspaper, Search, Sun, X } from "lucide-react";
 import { featuredRegions } from "@/src/regions";
+import { ReadArticle } from "./read-article";
 import styles from "./page.module.css";
 
 interface Release { prid: string; title: string; ministry: string; url: string; listUrl: string }
@@ -109,6 +110,7 @@ export default function Home() {
           <div className={`${styles.card} ${styles.panel}`}><h2>03 · Your output</h2><p className={styles.outputText}>Explore the results below, copy links, or export your current view as a CSV file.</p><div className={styles.outputActions}><button type="button" className={styles.ghost} onClick={copyLinks} disabled={!filtered.length}>{copied ? <><Check size={15} /> Copied</> : <><Clipboard size={15} /> Copy links</>}</button><button type="button" className={styles.ghost} onClick={exportCsv} disabled={!filtered.length}><ArrowDownToLine size={15} /> Export CSV</button></div><p className={styles.outputHint}>Exports include only the releases currently shown.</p></div>
         </section>
       </form>
+      <ReadArticle />
       <section className={`${styles.card} ${styles.library}`}>
         <div className={styles.resultsHead}><div><p className={styles.eyebrow}>Library</p><h2>All releases</h2><p className={styles.librarySub}>{data ? `${data.regionName} · ${data.date}` : "Your collected press releases will appear here."}</p></div><span className={styles.count}>{data ? `Showing ${filtered.length} of ${data.count}` : "No releases yet"}</span></div>
         <div className={styles.tools}><label className={styles.searchLabel}>Search releases<div className={styles.searchWrap}><Search size={17} aria-hidden="true" /><input type="search" placeholder="Search titles, ministries, or PRID…" value={search} onChange={(e) => setSearch(e.target.value)} /></div></label><label className={styles.filterLabel}>Ministry<select value={ministry} onChange={(e) => setMinistry(e.target.value)}><option value="">All ministries</option>{ministries.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>{(search || ministry) && <button type="button" className={styles.clear} onClick={() => { setSearch(""); setMinistry(""); }}>Clear filters</button>}</div>
